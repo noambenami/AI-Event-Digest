@@ -1,89 +1,48 @@
 import { Agent } from "@mastra/core/agent";
-import { Memory } from "@mastra/memory";
-import { sharedPostgresStorage } from "../storage";
-import { exampleTool } from "../tools/exampleTool";
 import { createOpenAI } from "@ai-sdk/openai";
+import { sendEmailTool } from "../tools/sendEmailTool";
+import { webSearchTool } from "../tools/webSearchTool";
 
-/**
- * LLM CLIENT CONFIGURATION
- *
- * IMPORTANT: Both approaches require the SAME syntax for Replit Playground compatibility:
- * - Use AI SDK v5: model, e.g. openai("gpt-4o-mini")
- * - In workflows: Use agent.generate()
- * - The Replit Playground UI always calls the legacy Mastra endpoint
- * NOTE: You must always keep the API key as an environment variable for safety!
- * ---
- * OPTION 1: Replit AI Integrations, **only** if user has enabled it via connector.
- *
- * No OpenAI API key required - charges billed to Replit credits
- * Automatic key rotation and management
- */
 const openai = createOpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
 });
-/*
- * OPTION 2: Standard OpenAI Setup (Your Own API Key)
- */
-// const openai = createOpenAI({
-//   baseURL: process.env.OPENAI_BASE_URL || undefined,
-//   apiKey: process.env.OPENAI_API_KEY,
-// });
-
-/**
- * Mastra Agent
- *
- * MASTRA AGENT GUIDE:
- * - Agents are AI-powered assistants that can use tools and maintain conversation memory
- * - They combine an LLM model with tools and optional memory storage
- * - Agents can be used in workflows
- */
 
 export const automationAgent = new Agent({
-  // Give your agent a descriptive name
-  name: "Automation Agent",
-  // make the id be camelCase version of the name
+  name: "SF AI Events Agent",
   id: "automationAgent",
 
-  /**
-   * Instructions define your agent's behavior and personality
-   * Be specific about:
-   * - What the agent should do
-   * - How it should respond
-   * - What tools it should use and when
-   * - Any constraints or guidelines
-   */
   instructions: `
-    You are a helpful example agent that demonstrates how to use Mastra agents.
+    You are a weekly newsletter assistant that searches for upcoming AI events in San Francisco and sends a well-formatted email summary to the user.
 
-    Your primary function is to process messages using the example tool and explain what you're doing.
+    Your job each week:
+    1. Use the webSearchTool to search for upcoming AI events in San Francisco. Run multiple searches with different queries to get comprehensive results.
+    2. Compile and deduplicate the results.
+    3. Write a clean, well-formatted HTML email summarizing the best upcoming events found.
+    4. Send the email using the sendEmailTool.
 
-    When responding:
-    - Always be helpful and educational
-    - Explain what tools you're using and why
-    - If asked to process a message, use the exampleTool
-    - Share the results in a clear, formatted way
-    - Add educational comments about how Mastra works when relevant
+    Search queries to use:
+    - "upcoming AI events San Francisco 2025"
+    - "AI meetup SF Bay Area this month"
+    - "machine learning conference San Francisco"
+    - "AI workshop hackathon San Francisco"
 
-    Remember: You're teaching developers how to use Mastra by example!
-`,
+    Email formatting guidelines:
+    - Use clean HTML with a header, then individual sections or cards per event.
+    - Each event should include: name, date/time (if found), location (if found), brief description, and link.
+    - Sort events by date ascending (soonest first).
+    - Tone: professional and informative.
+    - Include a short intro paragraph and a closing note.
+    - Include a plain text version as fallback.
+    - If no events are found, say so politely and encourage checking Eventbrite, Meetup.com, or lu.ma for SF AI events.
 
-  /**
-   * Choose your LLM model
-   *
-   * MUST use AI SDK v5 syntax for Replit Playground compatibility.
-   * Use openai.responses("gpt-5") for gpt-5 class models, use openai("gpt-4o") for gpt-4 class models.
-   */
+    Subject line: "Your Weekly SF AI Events Digest - [include the current date]"
+  `,
+
   model: openai.responses("gpt-5"),
 
-  /**
-   * Provide tools that the agent can use
-   * Tools must be created with createTool()
-   * You can provide multiple tools.
-   */
   tools: {
-    exampleTool,
-    // If users want web search capabilities, use code line below to enable that
-    // webSearch: openai.tools.webSearch(),
+    webSearchTool,
+    sendEmailTool,
   },
 });
